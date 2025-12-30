@@ -11,14 +11,14 @@ export async function GET(req: NextRequest) {
       .from("elements")
       .select("*")
       .eq("project_id", projectId)
-      .eq("type", "form")
+      .eq("type", "button")
       .order("id");
 
     if (error) throw error;
-    return jsonResponse({ forms: data });
+    return jsonResponse({ buttons: data });
   } catch (err) {
-    console.error("GET /api/forms error:", err);
-    return errorResponse("Internal Server Error (/api/forms)", 500);
+    console.error("GET /api/buttons error:", err);
+    return errorResponse("Internal Server Error (/api/buttons)", 500);
   }
 }
 
@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
       .insert([
         {
           project_id,
-          type: "form",
+          type: "button",
           element_id,
           display_name,
           description,
@@ -46,9 +46,9 @@ export async function POST(req: NextRequest) {
       .single();
 
     if (error) throw error;
-    return jsonResponse({ form: data });
+    return jsonResponse({ button: data });
   } catch (err) {
-    console.error("POST /api/forms error:", err);
-    return errorResponse("Internal Server Error (/api/forms)", 500);
+    console.error("POST /api/buttons error:", err);
+    return errorResponse("Internal Server Error (/api/buttons)", 500);
   }
 }

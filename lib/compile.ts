@@ -90,7 +90,22 @@ export function buildAiBuilderPrompt(projectId: string, elements: SweetboxElemen
 
   lines.push('FORMS:');
   if (forms.length === 0) lines.push('  (no forms yet)');
-  else forms.forEach((f) => lines.push(`  - ${f.element_id}: ${f.description || '(no description)'}`));
+  else forms.forEach((f) => {
+    lines.push(`  - ${f.element_id}: ${f.description || '(no description)'}`);
+    // Get form fields for this form
+    const formFields = elements.filter((ff: any) => ff.type === 'form_field' && ff.element_id.startsWith(f.element_id + '_field_'));
+    if (formFields.length > 0) {
+      formFields.forEach((ff: any) => {
+        try {
+          const metadata = ff.button_actions || {};
+          const required = metadata.required ? ' (required)' : '';
+          lines.push(`    • ${ff.display_name}: ${metadata.field_type || 'text'}${required}`);
+        } catch {
+          lines.push(`    • ${ff.display_name}: text`);
+        }
+      });
+    }
+  });
   lines.push('');
 
   lines.push('BUTTONS:');
@@ -130,21 +145,64 @@ export function buildDeveloperSpec(
       })),
     forms: elements
       .filter((e) => e.type === 'form')
-      .map((e) => ({
-        id: e.element_id,
-        label: e.display_name,
-        description: e.description,
-        standard_behavior: {
+      .map((e) => {
+        // Get form fields for this form
+        const formFields = elements
+          .filter((f) => f.type === 'form_field' && f.element_id.startsWith(e.element_id + '_field_'))
+          .map((f) => {
+            try {
+              const metadata = f.button_actions || {}
+              return {
+                field_id: f.element_id.replace(e.element_id + '_field_', ''),
+                field_name: f.display_name,
+                field_type: metadata.field_type || 'text',
+                label: f.description || f.display_name,
+                required: metadata.required || false,
+                placeholder: metadata.placeholder || null,
+                options: metadata.options || null,
+                validation: metadata.validation || null,
+              }
+            } catch {
+              return {
+                field_id: f.element_id.replace(e.element_id + '_field_', ''),
+                field_name: f.display_name,
+                field_type: 'text',
+                label: f.description || f.display_name,
+                required: false,
+              }
+            }
+          })
+
+        // Get standard_behavior from form's button_actions (stored there for now)
+        let standardBehavior = {
           paginate_max_fields: 10,
           include_prev_next: true,
           include_save_progress: true,
           include_submit: true
-        },
-        form_fields: [],
-        on_submit: null,
-        post_submit: null,
-        visibility: null
-      })),
+        }
+
+        try {
+          if (e.button_actions && typeof e.button_actions === 'object') {
+            const metadata = e.button_actions
+            if (metadata.standard_behavior) {
+              standardBehavior = { ...standardBehavior, ...metadata.standard_behavior }
+            }
+          }
+        } catch {
+          // Use defaults
+        }
+
+        return {
+          id: e.element_id,
+          label: e.display_name,
+          description: e.description,
+          standard_behavior: standardBehavior,
+          form_fields: formFields,
+          on_submit: null,
+          post_submit: null,
+          visibility: null
+        }
+      }),
     buttons: elements
       .filter((e) => e.type === 'button')
       .map((e) => ({

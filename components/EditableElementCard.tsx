@@ -1,5 +1,8 @@
 "use client";
 import { useState } from "react";
+import { useAuth } from "@/contexts/AuthContext";
+import FormFieldEditor from "./FormFieldEditor";
+import FormBehaviorConfig from "./FormBehaviorConfig";
 
 type SBElement = {
   id?: number;
@@ -13,46 +16,82 @@ type SBElement = {
 
 type EditableElementCardProps = {
   element: SBElement;
+  onDeleted?: () => void;
 };
 
-export default function EditableElementCard({ element }: EditableElementCardProps) {
+export default function EditableElementCard({ element, onDeleted }: EditableElementCardProps) {
+  const { getAccessToken } = useAuth();
   const [displayName, setDisplayName] = useState(element.display_name || "");
   const [description, setDescription] = useState(element.description || "");
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [info, setInfo] = useState<string | null>(null);
 
   async function handleSave() {
     setSaving(true);
     setInfo("Saving...");
     try {
-      const route =
-        element.type === "page"
-          ? "/api/pages"
-          : element.type === "form"
-          ? "/api/forms"
-          : "/api/buttons";
-
-      const body: any = {
-        project_id: element.project_id,
-        element_id: element.element_id,
-        display_name: displayName,
-        description,
+      const token = getAccessToken();
+      const headers: HeadersInit = {
+        "Content-Type": "application/json",
       };
-      if (element.type === "button") body.button_actions = element.button_actions || [];
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
 
-      const res = await fetch(route, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+      const res = await fetch(`/api/elements/${element.element_id}?project_id=${element.project_id}`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({
+          display_name: displayName,
+          description: description || null,
+        }),
       });
 
-      if (!res.ok) setInfo("Save failed");
-      else setInfo("Saved");
-    } catch (err) {
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || "Save failed");
+      }
+
+      setInfo("Saved");
+      setTimeout(() => setInfo(null), 2000);
+    } catch (err: any) {
       console.error("Save error:", err);
-      setInfo("Save failed (exception)");
+      setInfo(err.message || "Save failed");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (!confirm(`Are you sure you want to delete "${element.display_name}"? This cannot be undone.`)) {
+      return;
+    }
+
+    setDeleting(true);
+    try {
+      const token = getAccessToken();
+      const headers: HeadersInit = {};
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      const res = await fetch(`/api/elements/${element.element_id}?project_id=${element.project_id}`, {
+        method: "DELETE",
+        headers,
+      });
+
+      if (!res.ok) {
+        throw new Error("Delete failed");
+      }
+
+      if (onDeleted) {
+        onDeleted();
+      }
+    } catch (err) {
+      console.error("Delete error:", err);
+      setInfo("Delete failed");
+      setDeleting(false);
     }
   }
 
@@ -87,9 +126,44 @@ export default function EditableElementCard({ element }: EditableElementCardProp
         </div>
       )}
 
-      <div className="flex justify-end">
-        <button onClick={handleSave} disabled={saving} className={`px-3 py-1 rounded text-white text-xs font-medium ${saving ? "bg-gray-400 cursor-wait" : "bg-indigo-600 hover:bg-indigo-700"}`}>
-          {saving ? "Savingâ€¦" : "Save"}
+      {element.type === "form" && (
+        <>
+          <FormBehaviorConfig
+            formElementId={element.element_id}
+            projectId={element.project_id}
+            onBehaviorChange={() => {
+              if (onDeleted) {
+                setTimeout(() => window.location.reload(), 500);
+              }
+            }}
+          />
+          <FormFieldEditor
+            formElementId={element.element_id}
+            projectId={element.project_id}
+            onFieldsChange={() => {
+              // Reload page to refresh form fields in compile output
+              if (onDeleted) {
+                setTimeout(() => window.location.reload(), 500);
+              }
+            }}
+          />
+        </>
+      )}
+
+      <div className="flex justify-between items-center">
+        <button
+          onClick={handleDelete}
+          disabled={deleting}
+          className={`px-3 py-1 rounded text-white text-xs font-medium ${deleting ? "bg-gray-400 cursor-wait" : "bg-red-600 hover:bg-red-700"}`}
+        >
+          {deleting ? "Deleting..." : "Delete"}
+        </button>
+        <button
+          onClick={handleSave}
+          disabled={saving}
+          className={`px-3 py-1 rounded text-white text-xs font-medium ${saving ? "bg-gray-400 cursor-wait" : "bg-indigo-600 hover:bg-indigo-700"}`}
+        >
+          {saving ? "Saving..." : "Save"}
         </button>
       </div>
     </div>

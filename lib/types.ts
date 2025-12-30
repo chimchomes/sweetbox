@@ -1,6 +1,37 @@
 // lib/types.ts
 // Shared TypeScript interfaces used across API routes
 
+// LLM Prompt Builder Types
+export interface PromptVariable {
+  type: 'string' | 'number' | 'boolean' | 'text';
+  default?: string | number | boolean;
+  description?: string;
+}
+
+export interface PromptRow {
+  id: string; // UUID
+  user_id: string; // UUID (FK to auth.users)
+  name: string;
+  template_text: string;
+  variables: Record<string, PromptVariable>; // JSONB: { "variable_name": { type, default, description } }
+  category: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PromptExecutionRequest {
+  prompt_id?: string;
+  template_text?: string;
+  variable_values: Record<string, string | number | boolean>;
+}
+
+export interface PromptExecutionResponse {
+  finalized_prompt: string;
+  gemini_response?: string;
+  error?: string;
+}
+
+// Legacy types (kept for backward compatibility)
 export interface ProjectRow {
   id: string;
   project_id: string;

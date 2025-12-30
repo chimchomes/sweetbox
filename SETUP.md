@@ -65,3 +65,32 @@ The app will be available at `http://localhost:3000`
 - `/api/elements/[id]` - Element operations
 - `/api/pages`, `/api/forms`, `/api/buttons` - Element type-specific routes
 
+## Creating Pages (FE002)
+
+When creating a new page, you can:
+
+1. **Add Existing Forms**: Select from forms already created in the current project
+2. **Add Existing Buttons**: Select from buttons already created in the current project
+3. **Upload Images**: Upload images that will be appended to the description/purpose field (doesn't delete existing text)
+4. **Default Back/Exit Button**: Enable automatic back/exit button for clean navigation
+
+### Page Creation Features
+
+- **Element Association**: Pages can be associated with existing forms and buttons from the same project
+- **Image Support**: Upload UI layout images or reference images that get embedded in the page description
+- **Auto Navigation**: Option to include default back/exit button for consistent navigation across pages
+- **Validation**: All associated elements are validated to ensure they exist in the current project
+
+### Data Storage
+
+Page-element associations are stored in the `button_actions` JSONB field with the following structure:
+```json
+{
+  "page_elements": {
+    "forms": ["form_id_1", "form_id_2"],
+    "buttons": ["button_id_1", "button_id_2"],
+    "default_back_button": true
+  }
+}
+```
+

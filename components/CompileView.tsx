@@ -3,17 +3,20 @@
 
 import { useState } from "react";
 
-export default function CompileView() {
-  const [projectId, setProjectId] = useState<string>("sweetbox_001");
+export default function CompileView({ projectId }: { projectId?: string }) {
+  const [selectedProjectId, setSelectedProjectId] = useState<string>(projectId || "");
   const [result, setResult] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState<"prompt" | "spec" | "registry" | "schema">("prompt");
 
   async function handleCompile() {
+    if (!selectedProjectId) return;
     try {
       setLoading(true);
-      const res = await fetch(`/api/compile?project_id=${projectId}`);
+      const res = await fetch(`/api/compile?project_id=${selectedProjectId}`);
       const data = await res.json();
       setResult(data);
+      setActiveTab("prompt");
     } catch (err) {
       setResult({ error: "Compile failed" });
     } finally {
@@ -33,22 +36,63 @@ export default function CompileView() {
         </label>
         <input
           className="text-sm bg-gray-50 border border-gray-300 rounded-lg px-2 py-1 text-gray-800"
-          value={projectId}
-          onChange={(e) => setProjectId(e.target.value)}
+          value={selectedProjectId}
+          onChange={(e) => setSelectedProjectId(e.target.value)}
+          placeholder="project_id"
         />
       </div>
 
       <button
         className="text-sm font-medium bg-purple-600 text-white rounded-lg px-3 py-2 disabled:opacity-50"
         onClick={handleCompile}
-        disabled={loading}
+        disabled={loading || !selectedProjectId}
       >
         {loading ? "Compiling..." : "Generate Prompt / Spec"}
       </button>
 
-      <div className="bg-gray-50 border border-gray-200 rounded-lg p-2 text-[11px] text-gray-700 whitespace-pre-wrap max-h-40 overflow-auto">
-        {result ? JSON.stringify(result, null, 2) : "No output yet."}
-      </div>
+      {result && (
+        <div className="border-t pt-3">
+          <div className="flex gap-2 mb-3 border-b">
+            <button
+              onClick={() => setActiveTab("prompt")}
+              className={`text-xs px-3 py-1 ${activeTab === "prompt" ? "border-b-2 border-purple-600 text-purple-600" : "text-gray-600"}`}
+            >
+              AI Prompt
+            </button>
+            <button
+              onClick={() => setActiveTab("spec")}
+              className={`text-xs px-3 py-1 ${activeTab === "spec" ? "border-b-2 border-purple-600 text-purple-600" : "text-gray-600"}`}
+            >
+              Dev Spec
+            </button>
+            <button
+              onClick={() => setActiveTab("registry")}
+              className={`text-xs px-3 py-1 ${activeTab === "registry" ? "border-b-2 border-purple-600 text-purple-600" : "text-gray-600"}`}
+            >
+              Registry
+            </button>
+            <button
+              onClick={() => setActiveTab("schema")}
+              className={`text-xs px-3 py-1 ${activeTab === "schema" ? "border-b-2 border-purple-600 text-purple-600" : "text-gray-600"}`}
+            >
+              Schema
+            </button>
+          </div>
+
+          <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-xs text-gray-700 font-mono whitespace-pre-wrap max-h-96 overflow-auto">
+            {activeTab === "prompt" && (result.ai_builder_prompt || "No AI prompt generated")}
+            {activeTab === "spec" && JSON.stringify(result.developer_spec, null, 2)}
+            {activeTab === "registry" && JSON.stringify(result.machine_registry, null, 2)}
+            {activeTab === "schema" && (result.db_sql_schema || "No schema generated")}
+          </div>
+        </div>
+      )}
+
+      {!result && (
+        <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 text-xs text-gray-500 text-center">
+          No output yet. Select a project and click "Generate Prompt / Spec"
+        </div>
+      )}
     </section>
   );
 }
